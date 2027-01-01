@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+model User {
+  id String @id @default(cuid())
+  name String?
+  email String? @unique
+  emailVerified DateTime?
+  image String?
+  stripeCustomerId String? @unique
+  createdAt DateTime @default(now())
+  accounts Account[]
+  sessions Session[]
+  towns Town[]
+  subscription Subscription?
+  passes TownPass[]
+}
+model Account {
+  userId String
+  type String
+  provider String
+  providerAccountId String
+  refresh_token String? @db.Text
+  access_token String? @db.Text
+  expires_at Int?
+  token_type String?
+  scope String?
+  id_token String? @db.Text
+  session_state String?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([provider, providerAccountId])
+}
+model Session {
+  sessionToken String @id
+  userId String
+  expires DateTime
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model VerificationToken {
+  identifier String
+  token String
+  expires DateTime
+  @@id([identifier, token])
+}
+
+/// data = brush layout. paid = positions already covered by an allowance, so undo never charges twice.
+model Town {
+  id String @id @default(cuid())
+  userId String
+  name String
+  data Json
+  paid Json @default("[]")
+  baseSlug String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passes TownPass[]
+  @@index([userId, updatedAt])
+}
+/// subject: "user:<id>", "guest:<id>" or "ip:<hash>". credit = placements granted but not yet saved into a town.
+model Allowance {
+  subject String @id
+  windowStart DateTime?
+  used Int @default(0)
+  credit Int @default(0)
+}
+model Subscription {
+  userId String @id
+  stripeId String @unique
+  status String
+  currentPeriodEnd DateTime
+  cancelAtPeriodEnd Boolean @default(false)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+/// The row itself unlocks export of the town for good; unlimitedUntil bounds free placement.
+model TownPass {
+  id String @id @default(cuid())
+  userId String
+  townId String
+  checkoutId String @unique
+  unlimitedUntil DateTime
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  town Town @relation(fields: [townId], references: [id], onDelete: Cascade)
+  @@index([townId])
+}
+model StripeEvent {
+  id String @id
+  createdAt DateTime @default(now())
+}
+model ContactMessage {
+  id String @id @default(cuid())
+  kind String
+  name String
+  email String
+  body String @db.Text
+  createdAt DateTime @default(now())
+}

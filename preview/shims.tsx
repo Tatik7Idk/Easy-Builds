@@ -1,0 +1,11 @@
+/** Browser-only stand-ins used by the standalone editor preview (scripts/build-preview.ts). The real site does not use this file. */
+import { forwardRef, type AnchorHTMLAttributes } from 'react';
+const mem = new Map<string, unknown>(); let use = true;
+const open = () => new Promise<IDBDatabase>((ok, no) => { try { const r = indexedDB.open('blockmeadow-preview'); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> { const d = await open(); return new Promise((ok, no) => { const q = f(d.transaction('kv', mode).objectStore('kv')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); }
+const safe = async <T,>(a: () => Promise<T>, b: () => T) => { if (use) try { return await a(); } catch { use = false; } return b(); };
+export const get = (k: string) => safe(() => run('readonly', (s) => s.get(k)), () => mem.get(k)), set = (k: string, v: unknown) => { mem.set(k, v); return safe(() => run('readwrite', (s) => s.put(v, k)), () => k); }, del = (k: string) => { mem.delete(k); return safe<unknown>(() => run('readwrite', (s) => s.delete(k)), () => undefined); };
+export const values = () => safe(() => run('readonly', (s) => s.getAll()), () => [...mem.values()]), keys = () => safe(() => run('readonly', (s) => s.getAllKeys()), () => [...mem.keys()]), entries = async () => { const k = await keys(), v = await values(); return k.map((x, i) => [x, v[i]]); }, clear = () => { mem.clear(); return safe<unknown>(() => run('readwrite', (s) => s.clear()), () => undefined); };
+export const createStore = () => undefined, update = async (k: string, f: (v: unknown) => unknown) => set(k, f(await get(k)));
+export const useRouter = () => ({ replace() {}, push() {}, refresh() {} });
+const Link = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement>>(function Link({ href, onClick, ...p }, ref) { return <a ref={ref} href="#" {...p} onClick={(e) => { e.preventDefault(); onClick?.(e); dispatchEvent(new CustomEvent('preview-link', { detail: href })); }} />; }); export default Link;

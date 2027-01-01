@@ -1,0 +1,2 @@
+import { Footer, Header } from '@/components/Chrome';
+export default function L({ children }: { children: React.ReactNode }) { return <div className="flex min-h-dvh flex-col"><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-cream focus:p-3">Skip to content</a><Header /><main id="main" className="flex-1">{children}</main><Footer /></div>; }

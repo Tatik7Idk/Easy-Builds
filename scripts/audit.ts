@@ -1,0 +1,5 @@
+import { audit } from '../src/engine/audit'; import { generate } from '../src/engine/generate'; import { layout, STRESS } from '../src/content/layouts'; import type { StyleId } from '../src/engine/types'; import { randomTown } from '../tests/random-town';
+const tally = new Map<string, number>(); let n = 0; const t0 = performance.now();
+const check = (name: string, t: Parameters<typeof generate>[0]) => { n++; const p = audit(generate(t)!); for (const k of new Set(p.map((q) => q.kind))) tally.set(k, (tally.get(k) ?? 0) + 1); if (p.length && process.argv.includes('-v')) console.log(name, p.length, JSON.stringify(p.slice(0, 3))); };
+for (const st of ['medieval', 'desert'] as StyleId[]) { for (const [k, s] of Object.entries(STRESS)) for (const seed of [1, 2, 3]) check(`${st}/${k}/${seed}`, layout(st, s.floors, s.looks, { seed })); for (let i = 0; i < 120; i++) check(`${st}/random${i}`, randomTown(st, i)); }
+console.log(n, 'towns', Math.round(performance.now() - t0) + 'ms', Object.fromEntries(tally));
