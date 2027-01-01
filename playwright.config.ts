@@ -1,0 +1,6 @@
+import { defineConfig, devices } from '@playwright/test'; import { existsSync } from 'node:fs'; import { ENV, PORT } from './e2e/env';
+const exe = '/opt/pw-browsers/chromium', launchOptions = { ...(existsSync(exe) ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
+/** Runs against a production build: npm run build first. Mail and Stripe are local stand-ins started by e2e/services.ts. */
+export default defineConfig({ testDir: 'e2e', timeout: 60_000, expect: { timeout: 20_000 }, workers: 3, fullyParallel: true, reporter: 'line', use: { baseURL: `http://localhost:${PORT}`, launchOptions, trace: 'off' },
+  projects: [{ name: 'api', testMatch: /server\.spec/ }, { name: 'desktop', testMatch: /(site|editor)\.spec/, use: { viewport: { width: 1280, height: 800 } } }, { name: 'mobile', testMatch: /(site|editor)\.spec/, use: { ...devices['Pixel 7'], viewport: { width: 390, height: 800 }, deviceScaleFactor: 1, launchOptions } }],
+  webServer: [{ command: 'npx tsx e2e/services.ts', port: 12111, reuseExistingServer: false }, { command: `npx prisma migrate deploy && npx next start -p ${PORT}`, url: `http://localhost:${PORT}/support`, env: ENV, reuseExistingServer: false, timeout: 60_000 }] });
